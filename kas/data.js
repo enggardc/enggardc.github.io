@@ -29,7 +29,12 @@ window.Kas = (() => {
       data = data.map(x => x.id === id ? r : x); kabari(data);
     },
     async hapus(id) { cek(await T().delete().eq('id', id)); data = data.filter(x => x.id !== id); kabari(data); },
-    anggaran: async () => Object.fromEntries(cek(await sb.from('kas_anggaran').select('buku,kat')).map(r => [r.buku, { kat: r.kat }])),
+    anggaran: async () => Object.fromEntries(cek(await sb.from('kas_anggaran').select('buku,kat,bmt')).map(r => [r.buku, { kat: r.kat, bmt: +r.bmt || 0 }])),
+    // Saldo yang disimpan di BMT. Sisanya dianggap ada di BRI Koprodi.
+    async simpanBmt(bmt, kat) {
+      const a = cek(await sb.from('kas_anggaran').update({ bmt }).eq('buku', 'prodi').select('buku'));
+      if (!a.length) cek(await sb.from('kas_anggaran').insert({ buku: 'prodi', kat, bmt }));
+    },
     simpanAnggaran: async (buku, kat) => cek(await sb.from('kas_anggaran').upsert({ buku, kat }, { onConflict: 'user_id,buku' })),
   };
 })();

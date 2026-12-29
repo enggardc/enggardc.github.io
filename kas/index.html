@@ -39,6 +39,10 @@ header .seg{flex:0 1 300px}
 #saldo{font-size:clamp(34px,10vw,64px);font-weight:800;line-height:1.1;letter-spacing:-.02em;overflow-wrap:anywhere}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px 24px;margin-top:16px;padding-top:14px;border-top:2px solid #101418}
 .figs b{display:block;font-size:19px;font-weight:800}.figs span{font-size:14px}
+#dana{margin-top:16px;padding-top:14px;border-top:2px solid #101418}
+#dana h2{font-size:17px}#dana .figs{border:0;margin-top:8px;padding-top:0}
+#dana button{background:none;border-color:#10141855;margin-top:12px}
+#bmtF{max-width:420px;margin-top:12px}#bmtF input{background:#fff;color:#101418;border-color:#101418}#bmtF .main{background:#101418;color:#fff;margin:0}#bmtF .act button{margin:0}#bmtF .err{color:#8c1007}
 #pesan{padding-block:12px;font-weight:700}
 </style>
 <style>
@@ -55,6 +59,13 @@ header .seg{flex:0 1 300px}
 <div class="per"><button type="button" class="ar" id="prev" aria-label="Periode sebelumnya">‹</button><b id="perNama"></b><button type="button" class="ar" id="next" aria-label="Periode berikutnya">›</button><button type="button" id="mode"></button></div>
 <p style="margin-top:14px" id="saldoL"></p><div id="saldo" class="num">Rp0</div>
 <div class="figs num"><div><span>Pemasukan</span><b id="fIn">Rp0</b></div><div><span>Pengeluaran</span><b id="fOut">Rp0</b></div><div id="fSpjBox"><span id="fSpjL">Belum ada SPJ</span><b id="fSpj">Rp0</b></div></div>
+<div id="dana" class="num"><h2>Posisi dana sekarang</h2>
+<div class="figs"><div><span>Dana total</span><b id="dTotal">Rp0</b></div><div><span>BMT</span><b id="dBmt">Rp0</b></div><div><span>BRI Koprodi</span><b id="dBri">Rp0</b></div></div>
+<button type="button" id="bmtU" disabled>Ubah saldo BMT</button>
+<form id="bmtF" novalidate hidden><label>Saldo di BMT (Rp)<input id="bmtN" class="num" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+<p style="font-size:14px">Saldo BRI Koprodi otomatis menjadi dana total dikurangi saldo BMT.</p>
+<p class="err" id="bmtE" role="alert" hidden></p>
+<div class="act"><button class="main">Simpan saldo BMT</button><button type="button" id="bmtB">Batal</button></div></form></div>
 </div></section>
 <div class="wrap"><p id="pesan" role="status">Memuat catatan…</p></div>
 
@@ -117,7 +128,7 @@ form{display:grid;gap:14px}label{display:grid;gap:5px;font-size:14px;font-weight
 
 <script src="supabase.js"></script>
 <script src="config.js"></script>
-<script src="data.js"></script>
+<script src="data.js?v=2"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -165,6 +176,7 @@ function gambarList(){
  ||(siap?`<div class="kos"><b>${periode().length?'Tidak ada transaksi yang cocok':'Belum ada transaksi di periode ini'}</b><p class="dim">${periode().length?'Ubah kata pencarian atau saringannya.':'Mulai dengan mencatat pemasukan berkategori “Saldo awal”, lalu catat pengeluaran begitu terjadi.'}</p></div>`:'');
  $('lagi').hidden=a.length<=tampil;
 }
+const total=()=>semua.filter(t=>t.buku==='prodi').reduce((s,t)=>s+(t.jenis==='masuk'?t.jumlah:-t.jumlah),0);
 function gambar(){
  for(const b of $('buku').children)b.setAttribute('aria-pressed',b.dataset.b===S.b);
  const bl=S.m==='bulan',nama=bl?BLN[S.n]+' '+S.y:'Tahun '+S.y,a=periode(),buku=semua.filter(t=>t.buku===S.b);
@@ -174,6 +186,8 @@ function gambar(){
  $('saldo').textContent=rp(jml(sd.filter(t=>t.jenis==='masuk'))-jml(sd.filter(t=>t.jenis==='keluar')));
  $('fIn').textContent=rp(jml(a.filter(t=>t.jenis==='masuk')));$('fOut').textContent=rp(jml(a.filter(t=>t.jenis==='keluar')));
  const x=a.filter(belum),n0=a.filter(t=>t.spj===null).length;$('fSpjBox').hidden=S.b!=='prodi';$('fSpj').textContent=rp(jml(x));$('fSpjL').textContent=`Belum ada SPJ (${x.length})`+(n0?`, ${n0} belum dicek`:'');
+ // Posisi dana memakai semua transaksi, tidak ikut periode yang dipilih.
+ $('dana').hidden=S.b!=='prodi';$('dTotal').textContent=rp(total());$('dBmt').textContent=rp(atur.prodi?.bmt||0);$('dBri').textContent=rp(total()-(atur.prodi?.bmt||0));$('bmtU').disabled=!siap;
  // Kas prodi: anggaran setahun, realisasi sejak Januari. Pribadi: anggaran per bulan.
  const pr=S.b==='prodi',kel=(pr?sd.filter(t=>t.tanggal.startsWith(S.y+'-')):a).filter(t=>t.jenis==='keluar'),kali=pr||bl?1:12;
  $('angKet').textContent=pr?`Anggaran setahun, realisasi Januari${bl&&S.n?' sampai '+BLN[S.n]:bl?'':' sampai Desember'} ${S.y}`:bl?'Anggaran per bulan':'Anggaran per bulan dikali 12';
@@ -236,7 +250,17 @@ $('aturF').onsubmit=async e=>{
  e.preventDefault();if(sibuk)return;const k=[];
  for(const r of $('aturR').children){const nama=r.children[0].value.trim();if(nama&&!k.some(x=>x.nama.toLowerCase()===nama.toLowerCase()))k.push({nama,ang:angka(r.children[1].value)})}
  if(!k.length)k.push({nama:'Lain-lain',ang:0});sibuk=true;
- try{await Kas.simpanAnggaran(S.b,k);atur[S.b]={kat:k};tutupA();isiKat();gambar();pesan('')}catch(x){galat(x)}
+ try{await Kas.simpanAnggaran(S.b,k);atur[S.b]={...atur[S.b],kat:k};tutupA();isiKat();gambar();pesan('')}catch(x){galat(x)}
+ sibuk=false;
+};
+const tutupB=()=>{$('bmtF').hidden=true;$('bmtU').hidden=false};
+$('bmtU').onclick=()=>{const n=atur.prodi?.bmt||0;$('bmtN').value=n?nf.format(n):'';$('bmtE').hidden=true;$('bmtF').hidden=false;$('bmtU').hidden=true;$('bmtN').focus()};
+$('bmtN').oninput=ribuan;$('bmtB').onclick=tutupB;
+$('bmtF').onsubmit=async e=>{
+ e.preventDefault();if(sibuk)return;const n=angka($('bmtN').value),lebih=n>Math.max(0,total());
+ $('bmtE').textContent=`Saldo BMT tidak bisa melebihi dana total ${rp(total())}.`;$('bmtE').hidden=!lebih;if(lebih)return;
+ sibuk=true;const k=atur.prodi?.kat||AWAL.prodi.keluar.map(nama=>({nama,ang:0}));
+ try{await Kas.simpanBmt(n,k);atur.prodi={...atur.prodi,kat:k,bmt:n};tutupB();pesan('');gambar()}catch(x){galat(x)}
  sibuk=false;
 };
 $('csv').onclick=async()=>{
@@ -262,7 +286,7 @@ $('masuk').onsubmit=async e=>{
 };
 $('keluar').onclick=async()=>{await Kas.keluar();location.reload()};
 // Ambil ulang catatan saat kembali ke halaman, supaya HP dan laptop tetap sama.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&siap&&!sibuk)Kas.muat().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&siap&&!sibuk)Kas.anggaran().then(a=>{atur=a;return Kas.muat()}).catch(()=>{})});
 $('tanggal').value=hari();gambarForm();gambar();
 Kas.sesi().then(s=>s?buka():$('masuk').hidden=false).catch(()=>$('masuk').hidden=false);
 }

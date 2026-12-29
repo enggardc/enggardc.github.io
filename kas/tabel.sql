@@ -19,6 +19,7 @@ create table public.kas_anggaran (
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   buku text not null check (buku in ('prodi','pribadi')),
   kat jsonb not null,
+  bmt bigint not null default 0 check (bmt >= 0), -- saldo kas prodi yang disimpan di BMT
   primary key (user_id, buku)
 );
 
