@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pengumpulan Tugas</title>
+<script>
+  // Tempel URL web app dari Google Apps Script (berakhiran /exec) di antara tanda petik.
+  const API_URL = "";
+</script>
+<style>
+  :root { --latar:#e9efee; --kertas:#fff; --tinta:#12302d; --redup:#526966; --garis:#c3d0ce; --utama:#0b5d57; --tanda:#f3c63b; --bahaya:#a52a1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--latar); color:var(--tinta); font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; }
+  main { max-width:1040px; margin:auto; padding:40px 20px 64px; }
+  header { margin-bottom:32px; }
+  h1 { font-size:clamp(1.9rem,5vw,2.8rem); line-height:1.1; letter-spacing:-.025em; margin:4px 0 8px; }
+  h2 { font-size:1.15rem; margin:0 0 14px; }
+  p { margin:0; }
+  .redup { color:var(--redup); }
+  .tata { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:32px; align-items:start; }
+  .panel { background:var(--kertas); border-radius:10px; padding:26px; }
+  .tugas { display:block; position:relative; cursor:pointer; margin-bottom:10px; }
+  .tugas input { position:absolute; opacity:0; }
+  .tugas > span { display:block; background:var(--kertas); border:2px solid transparent; border-radius:10px; padding:15px 17px; }
+  .tugas:hover > span { border-color:var(--garis); }
+  .tugas input:checked + span { border-color:var(--utama); }
+  .tugas input:focus-visible + span { outline:3px solid var(--tanda); outline-offset:2px; }
+  .tugas input:disabled + span { opacity:.6; cursor:not-allowed; }
+  .tugas b { display:block; font-size:1.05rem; }
+  .tugas small { display:block; color:var(--redup); font-size:.9rem; overflow-wrap:anywhere; }
+  .tenggat { display:inline-block; margin-top:9px; padding:2px 9px; border-radius:4px; background:#e3ecea; font-size:.86rem; font-weight:600; }
+  .tenggat.dekat { background:var(--tanda); color:#33280a; }
+  .tenggat.lewat { background:#f6dfdb; color:var(--bahaya); }
+  .isian { margin-bottom:17px; }
+  .dua { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+  label.nama { display:block; font-weight:600; margin-bottom:5px; }
+  .isian input, textarea { width:100%; min-height:46px; padding:10px 12px; font:inherit; color:inherit; background:#fff; border:1px solid #87a09c; border-radius:6px; }
+  textarea { min-height:76px; resize:vertical; }
+  .isian input:focus, textarea:focus, button:focus-visible { outline:3px solid var(--tanda); outline-offset:1px; }
+  .jatuh { border:2px dashed #87a09c; border-radius:8px; padding:20px; text-align:center; }
+  .jatuh.aktif { border-color:var(--utama); background:#edf5f4; }
+  button { font:inherit; font-weight:600; min-height:44px; border-radius:6px; cursor:pointer; padding:9px 18px; border:1px solid var(--utama); background:#fff; color:var(--utama); }
+  button.kirim { width:100%; min-height:52px; background:var(--utama); color:#fff; font-size:1.05rem; }
+  button.kirim:hover { background:#084a45; }
+  button:disabled { opacity:.6; cursor:not-allowed; }
+  ul.file { list-style:none; padding:0; margin:10px 0 0; }
+  ul.file li { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:4px 0; border-bottom:1px solid var(--garis); }
+  ul.file span { min-width:0; overflow-wrap:anywhere; }
+  ul.file button { border:0; color:var(--bahaya); padding:6px 8px; }
+  .pesan { padding:13px 15px; border-radius:6px; margin-bottom:16px; background:#f6dfdb; color:#7e1d12; }
+  .info { background:var(--tanda); color:#33280a; }
+  .struk { max-width:560px; margin:auto; border-top:8px solid var(--utama); }
+  .struk h2 { font-size:1.6rem; }
+  dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:9px 20px; margin:20px 0; padding:18px 0; border-block:2px dashed var(--garis); }
+  dt { color:var(--redup); } dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+  .aksi { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+  [hidden] { display:none !important; }
+  @media (max-width:800px) { .tata { grid-template-columns:minmax(0,1fr); } main { padding-top:26px; } }
+  @media (max-width:460px) { .dua { grid-template-columns:1fr; } .panel { padding:20px 16px; } }
+  @media print { body { background:#fff; } header, .aksi { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="redup" id="institusi"></p>
+    <h1>Pengumpulan Tugas</h1>
+    <p class="redup">Pilih tugas, isi identitas, lalu unggah file Anda.</p>
+  </header>
+
+  <p class="pesan info" id="pratinjau" hidden>Mode pratinjau: halaman ini belum terhubung ke Google Drive. Isi API_URL di index.html sesuai README.</p>
+
+  <form id="form" class="tata" novalidate>
+    <section>
+      <h2>Tugas yang dibuka</h2>
+      <div id="daftar" role="radiogroup" aria-label="Pilih tugas"><p class="redup">Memuat daftar tugas…</p></div>
+    </section>
+
+    <section class="panel">
+      <h2>Kiriman Anda</h2>
+      <div class="dua">
+        <div class="isian"><label class="nama" for="nim">NIM</label><input id="nim" autocomplete="off" maxlength="30"></div>
+        <div class="isian"><label class="nama" for="kelas">Kelas</label><input id="kelas" autocomplete="off" maxlength="40"></div>
+      </div>
+      <div class="isian"><label class="nama" for="nama">Nama lengkap</label><input id="nama" autocomplete="name" maxlength="100"></div>
+      <div class="isian" id="kotakKode"><label class="nama" for="kodeKelas">Kode kelas dari dosen</label><input id="kodeKelas" autocomplete="off" maxlength="50"></div>
+
+      <div class="isian">
+        <label class="nama" for="pilih">File tugas</label>
+        <div class="jatuh" id="jatuh">
+          <button type="button" id="tombolPilih">Pilih file</button>
+          <p class="redup" id="syarat" style="margin-top:8px">Pilih tugas dahulu untuk melihat format yang diterima.</p>
+          <input type="file" id="pilih" multiple hidden>
+        </div>
+        <ul class="file" id="listFile"></ul>
+      </div>
+
+      <div class="isian"><label class="nama" for="tautan">Tautan pendukung (opsional)</label><input id="tautan" type="url" placeholder="https://" maxlength="500"></div>
+      <div class="isian"><label class="nama" for="catatan">Catatan untuk dosen (opsional)</label><textarea id="catatan" maxlength="1000"></textarea></div>
+
+      <p class="pesan" id="galat" role="alert" hidden></p>
+      <button class="kirim" id="kirim">Kirim tugas</button>
+    </section>
+  </form>
+
+  <section class="panel struk" id="struk" hidden tabindex="-1">
+    <h2>Tugas diterima</h2>
+    <p class="redup">Simpan bukti ini. Jika perlu memperbaiki, kirim ulang; versi lama tetap tersimpan.</p>
+    <dl id="rincian"></dl>
+    <div class="aksi">
+      <button type="button" onclick="window.print()">Cetak bukti</button>
+      <button type="button" id="lagi">Kirim tugas lain</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAKS_FILE = 5, MAKS_MB = 25;
+let tugas = [], perluKode = true, files = [];
+
+const tanggal = iso => new Date(iso).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Jakarta' }) + ' WIB';
+const ukuran = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const el = (tag, teks, kelas) => { const e = document.createElement(tag); if (teks) e.textContent = teks; if (kelas) e.className = kelas; return e; };
+const terpilih = () => tugas.find(t => t.kode === document.querySelector('input[name=tugas]:checked')?.value);
+
+function galat(pesan, fokus) {
+  $('galat').textContent = pesan || '';
+  $('galat').hidden = !pesan;
+  if (fokus) $(fokus).focus();
+}
+
+function tampilTugas() {
+  const wadah = $('daftar');
+  wadah.replaceChildren();
+  if (!tugas.length) return wadah.append(el('p', 'Belum ada tugas yang dibuka.', 'redup'));
+  tugas.forEach(t => {
+    const label = el('label', '', 'tugas'), input = el('input'), kotak = el('span');
+    const sisa = t.tenggat ? new Date(t.tenggat) - Date.now() : Infinity;
+    const tutup = sisa < 0 && !t.terimaTerlambat;
+    Object.assign(input, { type: 'radio', name: 'tugas', value: t.kode, disabled: tutup });
+    input.onchange = () => {
+      $('pilih').accept = t.format.map(f => '.' + f).join(',');
+      $('syarat').textContent = `Atau seret ke sini. Format: ${t.format.join(', ')}. Maksimal ${MAKS_FILE} file, total ${MAKS_MB} MB.`;
+      galat();
+    };
+    kotak.append(el('small', t.matkul), el('b', t.judul));
+    if (t.deskripsi) kotak.append(el('small', t.deskripsi));
+    if (t.tenggat) {
+      const awal = tutup ? 'Ditutup: ' : sisa < 0 ? 'Terlambat, masih diterima: ' : 'Tenggat: ';
+      kotak.append(el('span', awal + tanggal(t.tenggat), 'tenggat' + (sisa < 0 ? ' lewat' : sisa < 172800000 ? ' dekat' : '')));
+    }
+    label.append(input, kotak);
+    wadah.append(label);
+  });
+}
+
+async function muat() {
+  if (!API_URL) {
+    $('pratinjau').hidden = false;
+    $('institusi').textContent = 'Nama Kampus Anda';
+    const hari = n => new Date(Date.now() + n * 86400000).toISOString();
+    tugas = [
+      { kode: 'T01', matkul: 'Contoh: Metodologi Penelitian', judul: 'Proposal penelitian', deskripsi: 'Maksimal 10 halaman.', tenggat: hari(1), format: ['pdf', 'docx'], terimaTerlambat: true },
+      { kode: 'T02', matkul: 'Contoh: Statistika', judul: 'Analisis data survei', deskripsi: '', tenggat: hari(9), format: ['pdf', 'xlsx'], terimaTerlambat: false }
+    ];
+    return tampilTugas();
+  }
+  try {
+    const d = await (await fetch(API_URL)).json();
+    if (!d.ok) throw new Error(d.error);
+    tugas = d.tugas; perluKode = d.perluKode;
+    $('institusi').textContent = d.institusi;
+    $('kotakKode').hidden = !perluKode;
+    tampilTugas();
+  } catch (e) {
+    const ulang = el('button', 'Muat ulang'); ulang.type = 'button'; ulang.onclick = muat;
+    $('daftar').replaceChildren(el('p', 'Daftar tugas gagal dimuat. Periksa koneksi internet Anda.', 'pesan'), ulang);
+  }
+}
+
+function tambah(baru) {
+  const t = terpilih();
+  if (!t) return galat('Pilih tugas dahulu sebelum menambahkan file.');
+  const gabung = [...files, ...baru];
+  const salah = [...baru].find(f => !t.format.includes(f.name.split('.').pop().toLowerCase()));
+  if (salah) return galat(`"${salah.name}" tidak sesuai. Format yang diterima: ${t.format.join(', ')}.`);
+  if (gabung.length > MAKS_FILE) return galat(`Maksimal ${MAKS_FILE} file.`);
+  if (gabung.reduce((a, f) => a + f.size, 0) > MAKS_MB * 1048576) return galat(`Total ukuran file maksimal ${MAKS_MB} MB.`);
+  files = gabung; galat(); tampilFile();
+}
+
+function tampilFile() {
+  $('listFile').replaceChildren(...files.map((f, i) => {
+    const li = el('li'), b = el('button', 'Hapus');
+    b.type = 'button'; b.setAttribute('aria-label', 'Hapus ' + f.name);
+    b.onclick = () => { files.splice(i, 1); tampilFile(); };
+    li.append(el('span', `${f.name} (${ukuran(f.size)})`), b);
+    return li;
+  }));
+}
+
+const base64 = f => new Promise((ok, gagal) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(',')[1] || '');
+  r.onerror = () => gagal(new Error(`File "${f.name}" tidak bisa dibaca. Pilih ulang file tersebut.`));
+  r.readAsDataURL(f);
+});
+
+$('tombolPilih').onclick = () => terpilih() ? $('pilih').click() : galat('Pilih tugas dahulu sebelum menambahkan file.');
+$('pilih').onchange = e => { tambah([...e.target.files]); e.target.value = ''; };
+['dragenter', 'dragover'].forEach(n => $('jatuh').addEventListener(n, e => { e.preventDefault(); $('jatuh').classList.add('aktif'); }));
+['dragleave', 'drop'].forEach(n => $('jatuh').addEventListener(n, e => { e.preventDefault(); $('jatuh').classList.remove('aktif'); }));
+$('jatuh').addEventListener('drop', e => tambah([...e.dataTransfer.files]));
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  galat();
+  const t = terpilih(), v = id => $(id).value.trim();
+  if (!t) return galat('Pilih tugas yang akan dikumpulkan.');
+  if (!v('nim')) return galat('NIM wajib diisi.', 'nim');
+  if (!v('nama')) return galat('Nama wajib diisi.', 'nama');
+  if (perluKode && !v('kodeKelas')) return galat('Kode kelas wajib diisi.', 'kodeKelas');
+  if (!files.length) return galat('Lampirkan minimal satu file.', 'tombolPilih');
+  const salah = files.find(f => !t.format.includes(f.name.split('.').pop().toLowerCase()));
+  if (salah) return galat(`"${salah.name}" tidak sesuai dengan format tugas ini: ${t.format.join(', ')}.`);
+  if (!API_URL) return galat('Mode pratinjau: kiriman belum bisa disimpan karena API_URL masih kosong.');
+
+  const tombol = $('kirim');
+  tombol.disabled = true; tombol.textContent = 'Mengunggah… jangan tutup halaman ini';
+  try {
+    const isi = [];
+    for (const f of files) isi.push({ nama: f.name, data: await base64(f) });
+    let d;
+    try {
+      // Tanpa header khusus: Apps Script tidak menjawab permintaan preflight CORS.
+      const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({
+        tugas: t.kode, nim: v('nim'), nama: v('nama'), kelas: v('kelas'), kodeKelas: v('kodeKelas'),
+        tautan: v('tautan'), catatan: v('catatan'), files: isi }) });
+      d = await r.json();
+    } catch { throw new Error('Bukti penerimaan tidak didapat. Periksa koneksi internet, lalu kirim lagi.'); }
+    if (!d.ok) throw new Error(d.error);
+    $('rincian').replaceChildren(...[
+      ['Nomor bukti', d.id], ['Tugas', d.tugas], ['NIM', d.nim], ['Nama', d.nama],
+      ['Waktu', tanggal(d.waktu)], ['Ketepatan', d.ketepatan], ['Versi', String(d.versi)], ['File', d.files.join(', ')]
+    ].flatMap(([a, b]) => [el('dt', a), el('dd', b)]));
+    $('form').hidden = true; $('struk').hidden = false; $('struk').focus();
+    files = []; tampilFile(); $('tautan').value = ''; $('catatan').value = '';
+  } catch (err) { galat(err.message); }
+  finally { tombol.disabled = false; tombol.textContent = 'Kirim tugas'; }
+};
+$('lagi').onclick = () => { $('struk').hidden = true; $('form').hidden = false; };
+muat();
+</script>
+</body>
+</html>
