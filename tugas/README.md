@@ -19,7 +19,9 @@ Jika pilihan **Anyone** tidak ada, admin akun kampus membatasinya. Tanyakan kepa
 
 Halaman sudah terpasang di <https://enggardc.github.io/tugas/>.
 
-1. Buka `tugas/index.html` di GitHub, klik ikon pensil, lalu tempel URL tadi: `const API_URL = "https://script.google.com/macros/s/.../exec";`
+Halaman ini sudah terhubung. Ulangi langkah berikut hanya jika URL web app berubah.
+
+1. Buka `tugas/index.html` di GitHub, klik ikon pensil, lalu tempel URL tadi: di antara tanda petik `API_URL`
 2. Klik **Commit changes** dan tunggu beberapa menit.
 3. Kirim satu tugas percobaan dan pastikan file muncul di Drive sebelum membagikan alamatnya.
 
