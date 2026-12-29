@@ -34,9 +34,10 @@ Jangan unggah spreadsheet, daftar mahasiswa, atau kode kelas ke repositori publi
 | Tugas | Satu baris per tugas. Isi tenggat, format (`pdf, docx`), Terima Terlambat (YA/TIDAK), Aktif (YA/TIDAK), dan rubrik. |
 | Rekap | Terisi otomatis setiap ada kiriman. Kolom Nilai dan Umpan Balik untuk hasil penilaian. |
 | Mahasiswa | Opsional. Jika diisi, hanya NIM di daftar ini yang diterima. |
-| Pengaturan | Nama institusi dan kode kelas. Kosongkan kode kelas untuk menonaktifkannya. |
+| Pengaturan | Nama institusi, kode kelas, dan Daftar Kelas. Kosongkan kode kelas untuk menonaktifkannya. |
 
 - Jangan mengubah nama sheet, judul kolom, atau urutan kolom Rekap.
+- Isi **Daftar Kelas** dipisah koma, misalnya `Kelas A, Kelas B`. Isinya menjadi pilihan di halaman web. Jika kosong, mahasiswa mengetik kelasnya sendiri.
 - Rubrik tidak pernah dikirim ke halaman mahasiswa.
 - Kiriman ulang disimpan sebagai v2, v3, dan seterusnya. File lama tidak ditimpa.
 

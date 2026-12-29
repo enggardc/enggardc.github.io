@@ -35,9 +35,9 @@
   .isian { margin-bottom:17px; }
   .dua { display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
   label.nama { display:block; font-weight:600; margin-bottom:5px; }
-  .isian input, textarea { width:100%; min-height:46px; padding:10px 12px; font:inherit; color:inherit; background:#fff; border:1px solid #87a09c; border-radius:6px; }
+  .isian input, .isian select, textarea { width:100%; min-height:46px; padding:10px 12px; font:inherit; color:inherit; background:#fff; border:1px solid #87a09c; border-radius:6px; }
   textarea { min-height:76px; resize:vertical; }
-  .isian input:focus, textarea:focus, button:focus-visible { outline:3px solid var(--tanda); outline-offset:1px; }
+  .isian input:focus, .isian select:focus, textarea:focus, button:focus-visible { outline:3px solid var(--tanda); outline-offset:1px; }
   .jatuh { border:2px dashed #87a09c; border-radius:8px; padding:20px; text-align:center; }
   .jatuh.aktif { border-color:var(--utama); background:#edf5f4; }
   button { font:inherit; font-weight:600; min-height:44px; border-radius:6px; cursor:pointer; padding:9px 18px; border:1px solid var(--utama); background:#fff; color:var(--utama); }
@@ -156,6 +156,15 @@ function tampilTugas() {
   });
 }
 
+// Ubah isian kelas menjadi pilihan jika dosen mengisi "Daftar Kelas" di spreadsheet.
+function pasangKelas(daftar) {
+  if (!daftar?.length) return;
+  const pilih = el('select');
+  pilih.id = 'kelas';
+  pilih.append(new Option('Pilih kelas', ''), ...daftar.map(k => new Option(k, k)));
+  $('kelas').replaceWith(pilih);
+}
+
 async function muat() {
   if (!API_URL) {
     $('pratinjau').hidden = false;
@@ -165,6 +174,7 @@ async function muat() {
       { kode: 'T01', matkul: 'Contoh: Metodologi Penelitian', judul: 'Proposal penelitian', deskripsi: 'Maksimal 10 halaman.', tenggat: hari(1), format: ['pdf', 'docx'], terimaTerlambat: true },
       { kode: 'T02', matkul: 'Contoh: Statistika', judul: 'Analisis data survei', deskripsi: '', tenggat: hari(9), format: ['pdf', 'xlsx'], terimaTerlambat: false }
     ];
+    pasangKelas(['Kelas A', 'Kelas B']);
     return tampilTugas();
   }
   try {
@@ -172,6 +182,7 @@ async function muat() {
     if (!d.ok) throw new Error(d.error);
     tugas = d.tugas; perluKode = d.perluKode;
     $('institusi').textContent = d.institusi;
+    pasangKelas(d.kelas);
     $('kotakKode').hidden = !perluKode;
     tampilTugas();
   } catch (e) {
@@ -220,6 +231,7 @@ $('form').onsubmit = async e => {
   const t = terpilih(), v = id => $(id).value.trim();
   if (!t) return galat('Pilih tugas yang akan dikumpulkan.');
   if (!v('nim')) return galat('NIM wajib diisi.', 'nim');
+  if ($('kelas').tagName === 'SELECT' && !v('kelas')) return galat('Pilih kelas Anda.', 'kelas');
   if (!v('nama')) return galat('Nama wajib diisi.', 'nama');
   if (perluKode && !v('kodeKelas')) return galat('Kode kelas wajib diisi.', 'kodeKelas');
   if (!files.length) return galat('Lampirkan minimal satu file.', 'tombolPilih');

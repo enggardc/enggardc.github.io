@@ -44,9 +44,10 @@ function setup() {
   ss.getSheetByName('Pengaturan').getRange('B2:B').setNumberFormat('@');
 
   const kodeKelas = Utilities.getUuid().slice(0, 6).toUpperCase();
-  ss.getSheetByName('Pengaturan').getRange(2, 1, 2, 2).setValues([
+  ss.getSheetByName('Pengaturan').getRange(2, 1, 3, 2).setValues([
     ['Nama Institusi', 'Nama Kampus Anda'],
-    ['Kode Kelas', kodeKelas]
+    ['Kode Kelas', kodeKelas],
+    ['Daftar Kelas', '']
   ]);
 
   const tenggat = new Date(Date.now() + 7 * 24 * 3600 * 1000);
@@ -69,6 +70,7 @@ function doGet() {
     return {
       institusi: pengaturan_(ss, 'Nama Institusi'),
       perluKode: !!pengaturan_(ss, 'Kode Kelas'),
+      kelas: daftarKelas_(ss),
       tugas: baris_(ss, 'Tugas').filter(function (t) {
         return t['Kode'] !== '' && ya_(t['Aktif']);
       }).map(function (t) {
@@ -103,6 +105,9 @@ function doPost(e) {
     let kelas = bersih_(d.kelas, 40);
     if (!/^[A-Za-z0-9.\/-]{3,30}$/.test(nim)) galat_('NIM tidak valid.');
     if (!nama) galat_('Nama wajib diisi.');
+
+    const pilihanKelas = daftarKelas_(ss);
+    if (pilihanKelas.length && pilihanKelas.indexOf(kelas) < 0) galat_('Pilih kelas dari daftar yang tersedia.');
 
     // Jika sheet Mahasiswa diisi, hanya NIM terdaftar yang diterima.
     const daftar = baris_(ss, 'Mahasiswa').filter(function (m) { return m['NIM'] !== ''; });
@@ -225,6 +230,12 @@ function baris_(ss, nama) {
 function pengaturan_(ss, nama) {
   const b = baris_(ss, 'Pengaturan').filter(function (r) { return r['Nama'] === nama; })[0];
   return b ? String(b['Isi']).trim() : '';
+}
+
+/** Pilihan kelas, dipisah koma. Jika kosong, mahasiswa mengetik kelasnya sendiri. */
+function daftarKelas_(ss) {
+  return pengaturan_(ss, 'Daftar Kelas').split(/[,;\n]+/)
+    .map(function (k) { return bersih_(k, 40); }).filter(String);
 }
 
 function tandai_(sheet, id, status, file) {
