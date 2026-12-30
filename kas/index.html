@@ -115,9 +115,13 @@ form{display:grid;gap:14px}label{display:grid;gap:5px;font-size:14px;font-weight
 #urung{position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#101418;color:#fff;border:1px solid #46505a;border-radius:10px;padding:8px 8px 8px 16px}
 #urung button{background:var(--sun);color:#101418;border:0}
 </style>
-<section><div class="hd"><h2>Transaksi</h2><button type="button" id="csv">Unduh CSV</button></div>
+<div style="display:grid;gap:36px;align-content:start">
+<section id="laporan"><h2>Unduh laporan</h2><p class="dim" id="lapK" style="margin-block:4px 12px"></p>
+<div class="act"><button type="button" class="main" id="pdf">PDF</button><button type="button" class="main" id="xls">Excel</button><button type="button" id="csv" style="min-height:50px">CSV</button></div></section>
+<section><div class="hd"><h2>Transaksi</h2></div>
 <div class="fil"><input id="cari" type="search" placeholder="Cari transaksi" aria-label="Cari transaksi"><select id="saring" aria-label="Saring"></select></div>
 <div id="list"></div><button type="button" id="lagi" hidden style="width:100%">Tampilkan lebih banyak</button></section>
+</div>
 </main>
 <p class="wrap" style="padding-bottom:40px"><button type="button" id="keluar">Keluar dari akun</button></p>
 </div>
@@ -126,6 +130,7 @@ form{display:grid;gap:14px}label{display:grid;gap:5px;font-size:14px;font-weight
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="data.js?v=2"></script>
+<script src="laporan.js?v=1"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -173,6 +178,7 @@ function gambarList(){
  $('lagi').hidden=a.length<=tampil;
 }
 const total=()=>semua.filter(t=>t.buku==='prodi').reduce((s,t)=>s+(t.jenis==='masuk'?t.jumlah:-t.jumlah),0);
+let cetak=false;
 function gambar(){
  for(const b of $('buku').children)b.setAttribute('aria-pressed',b.dataset.b===S.b);
  const bl=S.m==='bulan',nama=bl?BLN[S.n]+' '+S.y:'Tahun '+S.y,a=periode(),buku=semua.filter(t=>t.buku===S.b);
@@ -181,6 +187,7 @@ function gambar(){
  $('saldoL').textContent=`Saldo ${S.b==='prodi'?'kas prodi':'pribadi'} sampai akhir ${bl?nama:S.y}`;
  $('saldo').textContent=rp(jml(sd.filter(t=>t.jenis==='masuk'))-jml(sd.filter(t=>t.jenis==='keluar')));
  $('fIn').textContent=rp(jml(a.filter(t=>t.jenis==='masuk')));$('fOut').textContent=rp(jml(a.filter(t=>t.jenis==='keluar')));
+ $('lapK').textContent=a.length?`${S.b==='prodi'?'Kas prodi':'Keuangan pribadi'}, ${nama}: ${a.length} transaksi. Ganti periode di blok kuning.`:`Belum ada transaksi pada ${nama}. Ganti periode di blok kuning.`;for(const i of['pdf','xls','csv'])$(i).disabled=!a.length||cetak;
  // Posisi dana memakai semua transaksi, tidak ikut periode yang dipilih.
  $('dana').hidden=S.b!=='prodi';$('dTotal').textContent=rp(total());$('dBmt').textContent=rp(atur.prodi?.bmt||0);$('dBri').textContent=rp(total()-(atur.prodi?.bmt||0));$('bmtU').disabled=!siap;
  // Kas prodi: anggaran setahun, realisasi sejak Januari. Pribadi: anggaran per bulan.
@@ -257,6 +264,17 @@ $('bmtF').onsubmit=async e=>{
  try{await Kas.simpanBmt(n,k);atur.prodi={...atur.prodi,kat:k,bmt:n};tutupB();pesan('');gambar()}catch(x){galat(x)}
  sibuk=false;
 };
+async function laporan(jenis){
+ if(cetak||!periode().length)return;const pr=S.b==='prodi',k=kunci(),n=new Date(),bmt=atur.prodi?.bmt||0;
+ const d={judul:pr?'Laporan Kas Program Studi':'Laporan Keuangan Pribadi',periode:S.m==='bulan'?BLN[S.n]+' '+S.y:'Tahun '+S.y,
+  dicetak:n.getDate()+' '+BLN[n.getMonth()]+' '+n.getFullYear(),nama:`laporan-${pr?'kas-prodi':'pribadi'}-${k}`,
+  awal:semua.filter(t=>t.buku===S.b&&t.tanggal.slice(0,k.length)<k).reduce((s,t)=>s+(t.jenis==='masuk'?t.jumlah:-t.jumlah),0),
+  baris:periode().slice().reverse(),dana:pr?{total:total(),bmt,bri:total()-bmt}:null};
+ cetak=true;pesan('Menyiapkan laporan…');gambar();
+ try{await Laporan[jenis](d);pesan('')}catch(x){console.error(x);pesan('Laporan belum bisa dibuat. Periksa koneksi, lalu coba lagi.')}
+ cetak=false;gambar();
+}
+$('pdf').onclick=()=>laporan('pdf');$('xls').onclick=()=>laporan('excel');
 $('csv').onclick=async()=>{
  const q=s=>{s=String(s??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
  const r=periode().slice().reverse().map(t=>[t.tanggal,q(t.jenis==='masuk'?'Pemasukan':'Pengeluaran'),q(t.kategori),q(t.ket),q(t.bukti),t.jenis==='masuk'?t.jumlah:'',t.jenis==='keluar'?t.jumlah:'',t.perkiraan?'Perkiraan':''].join(';'));
